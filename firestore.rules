@@ -1,0 +1,463 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'ahmadsafwat550@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasActiveSubscription() {
+      let studentPath = /databases/$(database)/documents/students/$(request.auth.uid);
+      return isSignedIn() &&
+        exists(studentPath) &&
+        get(studentPath).data.subscriptionStatus == 'ACTIVE' &&
+        get(studentPath).data.suspended == false &&
+        ('subscriptionExpiresAt' in get(studentPath).data) &&
+        get(studentPath).data.subscriptionExpiresAt is timestamp &&
+        get(studentPath).data.subscriptionExpiresAt > request.time;
+    }
+
+    function isValidStringList(listVal, maxLen, maxItemLen) {
+      return listVal is list &&
+        listVal.size() <= maxLen &&
+        (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= maxItemLen));
+    }
+
+    // --- ENTITY VALIDATION HELPERS ---
+
+    function isValidAdminUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidAppSettings(data) {
+      return data.teacherName is string && data.teacherName.size() >= 2 && data.teacherName.size() <= 120 &&
+        data.teacherTitle is string && data.teacherTitle.size() >= 2 && data.teacherTitle.size() <= 120 &&
+        data.contactPhonePrimary is string && data.contactPhonePrimary.size() >= 5 && data.contactPhonePrimary.size() <= 30 &&
+        data.contactPhoneSecondary is string && data.contactPhoneSecondary.size() >= 5 && data.contactPhoneSecondary.size() <= 30 &&
+        data.subscriptionPriceEgp is int && data.subscriptionPriceEgp >= 0 && data.subscriptionPriceEgp <= 100000 &&
+        data.currency is string && data.currency.size() >= 1 && data.currency.size() <= 16 &&
+        data.activeAcademicYear is string && data.activeAcademicYear.size() >= 4 && data.activeAcademicYear.size() <= 32 &&
+        isValidStringList(data.supportedSystems, 10, 64) &&
+        isValidStringList(data.supportedGrades, 10, 64) &&
+        isValidStringList(data.enabledSections, 20, 80) &&
+        isValidStringList(data.paymentMethods, 15, 80) &&
+        data.paymentInstructions is string && data.paymentInstructions.size() <= 2000 &&
+        data.maintenanceMode is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudentProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.phone is string && data.phone.size() <= 32 &&
+        data.curriculumSystem in ['GENERAL_SECONDARY', 'BACCALAUREATE'] &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32 &&
+        data.subscriptionStatus in ['NONE', 'PENDING', 'ACTIVE', 'EXPIRED', 'SUSPENDED', 'CANCELLED'] &&
+        data.subscriptionPlanPriceEgp is int && data.subscriptionPlanPriceEgp >= 0 && data.subscriptionPlanPriceEgp <= 100000 &&
+        (!('subscriptionStartAt' in data) || data.subscriptionStartAt == null || data.subscriptionStartAt is timestamp) &&
+        (!('subscriptionExpiresAt' in data) || data.subscriptionExpiresAt == null || data.subscriptionExpiresAt is timestamp) &&
+        data.cumulativeScore is int && data.cumulativeScore >= 0 && data.cumulativeScore <= 10000000 &&
+        data.weeklyScore is int && data.weeklyScore >= 0 && data.weeklyScore <= 1000000 &&
+        data.monthlyScore is int && data.monthlyScore >= 0 && data.monthlyScore <= 1000000 &&
+        data.totalPossibleScore is int && data.totalPossibleScore >= 0 && data.totalPossibleScore <= 10000000 &&
+        data.examsCompleted is int && data.examsCompleted >= 0 && data.examsCompleted <= 100000 &&
+        isValidStringList(data.weakAreas, 15, 80) &&
+        data.suspended is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+        data.curriculumSystem in ['GENERAL_SECONDARY', 'BACCALAUREATE'] &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.cumulativeScore is int && data.cumulativeScore >= 0 && data.cumulativeScore <= 10000000 &&
+        data.weeklyScore is int && data.weeklyScore >= 0 && data.weeklyScore <= 1000000 &&
+        data.monthlyScore is int && data.monthlyScore >= 0 && data.monthlyScore <= 1000000 &&
+        data.examsCompleted is int && data.examsCompleted >= 0 && data.examsCompleted <= 100000 &&
+        (data.averagePercent is int || data.averagePercent is float) && data.averagePercent >= 0 && data.averagePercent <= 100 &&
+        data.weekKey is string && data.weekKey.size() >= 4 && data.weekKey.size() <= 20 &&
+        data.monthKey is string && data.monthKey.size() >= 4 && data.monthKey.size() <= 20 &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMaterial(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.section is string && data.section.size() >= 2 && data.section.size() <= 80 &&
+        data.curriculumSystem in ['GENERAL_SECONDARY', 'BACCALAUREATE', 'BOTH'] &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 120 &&
+        data.lessonName is string && data.lessonName.size() >= 1 && data.lessonName.size() <= 120 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32 &&
+        data.summary is string && data.summary.size() <= 1000 &&
+        data.freePreview is bool &&
+        data.published is bool &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMaterialBody(data) {
+      return data.materialId is string && data.materialId.size() >= 1 && data.materialId.size() <= 128 &&
+        data.contentBody is string && data.contentBody.size() >= 1 && data.contentBody.size() <= 50000 &&
+        isValidStringList(data.keyPoints, 30, 500) &&
+        (!('attachmentUrl' in data) || data.attachmentUrl == null || (data.attachmentUrl is string && data.attachmentUrl.size() <= 1000)) &&
+        data.freePreview is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuestion(data) {
+      return data.questionText is string && data.questionText.size() >= 3 && data.questionText.size() <= 3000 &&
+        (!('passageText' in data) || data.passageText == null || (data.passageText is string && data.passageText.size() <= 10000)) &&
+        data.questionType in ['MCQ', 'COMPLETE', 'CORRECT_MISTAKE', 'REWRITE', 'READING_COMPREHENSION', 'TRANSLATION', 'VOCABULARY', 'GRAMMAR'] &&
+        isValidStringList(data.options, 8, 500) &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD'] &&
+        data.curriculumSystem in ['GENERAL_SECONDARY', 'BACCALAUREATE', 'BOTH'] &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.section is string && data.section.size() >= 2 && data.section.size() <= 80 &&
+        data.unitName is string && data.unitName.size() >= 1 && data.unitName.size() <= 120 &&
+        data.lessonName is string && data.lessonName.size() >= 1 && data.lessonName.size() <= 120 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32 &&
+        data.marks is int && data.marks >= 1 && data.marks <= 100 &&
+        data.freePreview is bool &&
+        data.published is bool &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidQuestionSolution(data) {
+      return data.questionId is string && data.questionId.size() >= 1 && data.questionId.size() <= 128 &&
+        data.correctAnswer is string && data.correctAnswer.size() >= 1 && data.correctAnswer.size() <= 2000 &&
+        data.explanation is string && data.explanation.size() <= 4000 &&
+        data.freePreview is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExamMeta(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.examType in ['WEEKLY', 'MONTHLY', 'PAST_PAPER'] &&
+        data.curriculumSystem in ['GENERAL_SECONDARY', 'BACCALAUREATE', 'BOTH'] &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.academicYear is string && data.academicYear.size() >= 4 && data.academicYear.size() <= 32 &&
+        data.difficulty in ['EASY', 'MEDIUM', 'HARD', 'MIXED'] &&
+        data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 300 &&
+        data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 1000 &&
+        data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 200 &&
+        data.randomizeQuestions is bool &&
+        data.freePreview is bool &&
+        data.published is bool &&
+        data.scheduledDateText is string && data.scheduledDateText.size() <= 64 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExamPaper(data) {
+      return data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128 &&
+        isValidStringList(data.questionIds, 200, 128) &&
+        data.freePreview is bool &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidExamAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.examId is string && data.examId.size() >= 1 && data.examId.size() <= 128 &&
+        data.examTitle is string && data.examTitle.size() >= 2 && data.examTitle.size() <= 200 &&
+        data.examType in ['WEEKLY', 'MONTHLY', 'PAST_PAPER', 'PRACTICE'] &&
+        data.curriculumSystem is string && data.curriculumSystem.size() >= 1 && data.curriculumSystem.size() <= 64 &&
+        data.gradeLevel is string && data.gradeLevel.size() >= 1 && data.gradeLevel.size() <= 64 &&
+        data.score is int && data.score >= 0 && data.score <= 1000 &&
+        data.totalMarks is int && data.totalMarks >= 1 && data.totalMarks <= 1000 &&
+        data.score <= data.totalMarks &&
+        (data.percentage is int || data.percentage is float) && data.percentage >= 0 && data.percentage <= 100 &&
+        data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 200 &&
+        data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 200 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 36000 &&
+        isValidStringList(data.weakSections, 15, 80) &&
+        data.weekKey is string && data.weekKey.size() >= 4 && data.weekKey.size() <= 20 &&
+        data.monthKey is string && data.monthKey.size() >= 4 && data.monthKey.size() <= 20 &&
+        data.submittedAt is timestamp && data.submittedAt <= request.time;
+    }
+
+    function isValidPaymentRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.studentName is string && data.studentName.size() >= 2 && data.studentName.size() <= 120 &&
+        data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 200 &&
+        data.amountEgp is int && data.amountEgp >= 1 && data.amountEgp <= 100000 &&
+        data.paymentMethod is string && data.paymentMethod.size() >= 2 && data.paymentMethod.size() <= 80 &&
+        data.referenceCode is string && data.referenceCode.size() >= 2 && data.referenceCode.size() <= 120 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.status in ['PENDING', 'VERIFIED', 'REJECTED', 'REFUNDED'] &&
+        data.planMonth is string && data.planMonth.size() >= 4 && data.planMonth.size() <= 32 &&
+        (!('verifiedBy' in data) || data.verifiedBy == null || (data.verifiedBy is string && data.verifiedBy.size() <= 200)) &&
+        (!('verifiedAt' in data) || data.verifiedAt == null || data.verifiedAt is timestamp) &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAnnouncement(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 4000 &&
+        data.category in ['NEW_EXAM', 'WEEKLY_REMINDER', 'MONTHLY_ANNOUNCEMENT', 'SUBSCRIPTION_REMINDER', 'TEACHER_NOTICE', 'NEW_CONTENT'] &&
+        data.targetSystem is string && data.targetSystem.size() >= 1 && data.targetSystem.size() <= 64 &&
+        data.targetGrade is string && data.targetGrade.size() >= 1 && data.targetGrade.size() <= 64 &&
+        data.priority in ['NORMAL', 'HIGH'] &&
+        data.published is bool &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- COLLECTIONS ---
+
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isValidId(adminId) && isAdmin() && isValidAdminUser(incoming());
+      allow delete: if isValidId(adminId) && isAdmin();
+    }
+
+    match /app_settings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidAppSettings(incoming());
+      allow delete: if isValidId(settingId) && isAdmin();
+    }
+
+    match /students/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isSignedIn() && isValidStudentProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().subscriptionStatus == 'NONE' &&
+          incoming().cumulativeScore == 0 &&
+          incoming().weeklyScore == 0 &&
+          incoming().monthlyScore == 0 &&
+          incoming().totalPossibleScore == 0 &&
+          incoming().examsCompleted == 0 &&
+          incoming().suspended == false &&
+          incoming().keys().hasAll([
+            'userId', 'fullName', 'email', 'phone', 'curriculumSystem', 'gradeLevel',
+            'academicYear', 'subscriptionStatus', 'subscriptionPlanPriceEgp',
+            'cumulativeScore', 'weeklyScore', 'monthlyScore', 'totalPossibleScore',
+            'examsCompleted', 'weakAreas', 'suspended', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'fullName', 'email', 'phone', 'curriculumSystem', 'gradeLevel',
+            'academicYear', 'subscriptionStatus', 'subscriptionPlanPriceEgp',
+            'cumulativeScore', 'weeklyScore', 'monthlyScore', 'totalPossibleScore',
+            'examsCompleted', 'weakAreas', 'suspended', 'createdAt', 'updatedAt'
+          ])
+        )
+      );
+      allow update: if isValidId(userId) && isSignedIn() && isValidStudentProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt && (
+          isAdmin() || (
+            isOwner(userId) && (
+              // Action 1: Profile & curriculum update (cannot touch subscription or suspended)
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'fullName', 'phone', 'curriculumSystem', 'gradeLevel', 'academicYear', 'updatedAt'
+              ]) ||
+              // Action 2: Record exam score progress (cannot touch subscription or suspended)
+              (
+                existing().suspended == false &&
+                incoming().cumulativeScore >= existing().cumulativeScore &&
+                incoming().examsCompleted >= existing().examsCompleted &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'cumulativeScore', 'weeklyScore', 'monthlyScore', 'totalPossibleScore',
+                  'examsCompleted', 'weakAreas', 'updatedAt'
+                ])
+              ) ||
+              // Action 3: Auto-detect expired subscription transition (ACTIVE -> EXPIRED only when expired)
+              (
+                existing().subscriptionStatus == 'ACTIVE' &&
+                incoming().subscriptionStatus == 'EXPIRED' &&
+                ('subscriptionExpiresAt' in existing()) &&
+                existing().subscriptionExpiresAt is timestamp &&
+                existing().subscriptionExpiresAt <= request.time &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['subscriptionStatus', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /leaderboard_entries/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isValidId(userId) && isSignedIn() && isValidLeaderboardEntry(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll([
+            'userId', 'displayName', 'curriculumSystem', 'gradeLevel',
+            'cumulativeScore', 'weeklyScore', 'monthlyScore', 'examsCompleted',
+            'averagePercent', 'weekKey', 'monthKey', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'displayName', 'curriculumSystem', 'gradeLevel',
+            'cumulativeScore', 'weeklyScore', 'monthlyScore', 'examsCompleted',
+            'averagePercent', 'weekKey', 'monthKey', 'updatedAt'
+          ])
+        )
+      );
+      allow update: if isValidId(userId) && isSignedIn() && isValidLeaderboardEntry(incoming()) &&
+        incoming().userId == existing().userId && (
+          isAdmin() || (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'curriculumSystem', 'gradeLevel',
+              'cumulativeScore', 'weeklyScore', 'monthlyScore', 'examsCompleted',
+              'averagePercent', 'weekKey', 'monthKey', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    match /materials/{materialId} {
+      allow get: if isValidId(materialId) && ((isSignedIn() && existing().published == true) || isAdmin());
+      allow list: if (isSignedIn() && existing().published == true) || isAdmin();
+      allow create, update: if isValidId(materialId) && isAdmin() && isValidMaterial(incoming());
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    match /material_bodies/{materialId} {
+      allow get: if isValidId(materialId) && (
+        isAdmin() || (isSignedIn() && (existing().freePreview == true || hasActiveSubscription()))
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().freePreview == true);
+      allow create, update: if isValidId(materialId) && isAdmin() && isValidMaterialBody(incoming());
+      allow delete: if isValidId(materialId) && isAdmin();
+    }
+
+    match /questions/{questionId} {
+      allow get: if isValidId(questionId) && ((isSignedIn() && existing().published == true) || isAdmin());
+      allow list: if (isSignedIn() && existing().published == true) || isAdmin();
+      allow create, update: if isValidId(questionId) && isAdmin() && isValidQuestion(incoming());
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /question_solutions/{questionId} {
+      allow get: if isValidId(questionId) && (
+        isAdmin() || (isSignedIn() && (existing().freePreview == true || hasActiveSubscription()))
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().freePreview == true);
+      allow create, update: if isValidId(questionId) && isAdmin() && isValidQuestionSolution(incoming());
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /exams/{examId} {
+      allow get: if isValidId(examId) && ((isSignedIn() && existing().published == true) || isAdmin());
+      allow list: if (isSignedIn() && existing().published == true) || isAdmin();
+      allow create, update: if isValidId(examId) && isAdmin() && isValidExamMeta(incoming());
+      allow delete: if isValidId(examId) && isAdmin();
+    }
+
+    match /exam_papers/{examId} {
+      allow get: if isValidId(examId) && (
+        isAdmin() || (isSignedIn() && (existing().freePreview == true || hasActiveSubscription()))
+      );
+      allow list: if isAdmin() || (isSignedIn() && existing().freePreview == true);
+      allow create, update: if isValidId(examId) && isAdmin() && isValidExamPaper(incoming());
+      allow delete: if isValidId(examId) && isAdmin();
+    }
+
+    match /exam_attempts/{attemptId} {
+      allow get: if isValidId(attemptId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(attemptId) && isSignedIn() && isValidExamAttempt(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll([
+            'userId', 'studentName', 'examId', 'examTitle', 'examType',
+            'curriculumSystem', 'gradeLevel', 'score', 'totalMarks', 'percentage',
+            'correctCount', 'totalQuestions', 'durationSeconds', 'weakSections',
+            'weekKey', 'monthKey', 'submittedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'studentName', 'examId', 'examTitle', 'examType',
+            'curriculumSystem', 'gradeLevel', 'score', 'totalMarks', 'percentage',
+            'correctCount', 'totalQuestions', 'durationSeconds', 'weakSections',
+            'weekKey', 'monthKey', 'submittedAt'
+          ])
+        )
+      );
+      allow update, delete: if isValidId(attemptId) && isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && (isAdmin() || (isSignedIn() && existing().userId == request.auth.uid));
+      allow list: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+      allow create: if isValidId(paymentId) && isSignedIn() && isValidPaymentRecord(incoming()) && (
+        isAdmin() || (
+          incoming().userId == request.auth.uid &&
+          incoming().status == 'PENDING' &&
+          !('verifiedBy' in incoming()) &&
+          !('verifiedAt' in incoming()) &&
+          incoming().keys().hasAll([
+            'userId', 'studentName', 'studentEmail', 'amountEgp', 'paymentMethod',
+            'referenceCode', 'notes', 'status', 'planMonth', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'studentName', 'studentEmail', 'amountEgp', 'paymentMethod',
+            'referenceCode', 'notes', 'status', 'planMonth', 'createdAt', 'updatedAt'
+          ])
+        )
+      );
+      allow update: if isValidId(paymentId) && isAdmin() && isValidPaymentRecord(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(paymentId) && isAdmin();
+    }
+
+    match /announcements/{announcementId} {
+      allow get: if isValidId(announcementId) && ((isSignedIn() && existing().published == true) || isAdmin());
+      allow list: if (isSignedIn() && existing().published == true) || isAdmin();
+      allow create, update: if isValidId(announcementId) && isAdmin() && isValidAnnouncement(incoming());
+      allow delete: if isValidId(announcementId) && isAdmin();
+    }
+  }
+}

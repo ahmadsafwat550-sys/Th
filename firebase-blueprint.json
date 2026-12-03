@@ -1,0 +1,503 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized administrator registry entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "fullName", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global platform configuration, teacher contact details, subscription pricing, and academic structure.",
+      "type": "object",
+      "properties": {
+        "teacherName": { "type": "string" },
+        "teacherTitle": { "type": "string" },
+        "contactPhonePrimary": { "type": "string" },
+        "contactPhoneSecondary": { "type": "string" },
+        "subscriptionPriceEgp": { "type": "integer" },
+        "currency": { "type": "string" },
+        "activeAcademicYear": { "type": "string" },
+        "supportedSystems": { "type": "array" },
+        "supportedGrades": { "type": "array" },
+        "enabledSections": { "type": "array" },
+        "paymentMethods": { "type": "array" },
+        "paymentInstructions": { "type": "string" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "teacherName",
+        "teacherTitle",
+        "contactPhonePrimary",
+        "contactPhoneSecondary",
+        "subscriptionPriceEgp",
+        "currency",
+        "activeAcademicYear",
+        "supportedSystems",
+        "supportedGrades",
+        "enabledSections",
+        "paymentMethods",
+        "paymentInstructions",
+        "maintenanceMode",
+        "updatedAt"
+      ]
+    },
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Private student account, subscription state, and learning progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "curriculumSystem": {
+          "type": "string",
+          "enum": ["GENERAL_SECONDARY", "BACCALAUREATE"]
+        },
+        "gradeLevel": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["NONE", "PENDING", "ACTIVE", "EXPIRED", "SUSPENDED", "CANCELLED"]
+        },
+        "subscriptionPlanPriceEgp": { "type": "integer" },
+        "subscriptionStartAt": { "type": "string", "format": "date-time" },
+        "subscriptionExpiresAt": { "type": "string", "format": "date-time" },
+        "cumulativeScore": { "type": "integer" },
+        "weeklyScore": { "type": "integer" },
+        "monthlyScore": { "type": "integer" },
+        "totalPossibleScore": { "type": "integer" },
+        "examsCompleted": { "type": "integer" },
+        "weakAreas": { "type": "array" },
+        "suspended": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "phone",
+        "curriculumSystem",
+        "gradeLevel",
+        "academicYear",
+        "subscriptionStatus",
+        "subscriptionPlanPriceEgp",
+        "cumulativeScore",
+        "weeklyScore",
+        "monthlyScore",
+        "totalPossibleScore",
+        "examsCompleted",
+        "weakAreas",
+        "suspended",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public non-PII student ranking entry for weekly and monthly leaderboards.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "curriculumSystem": {
+          "type": "string",
+          "enum": ["GENERAL_SECONDARY", "BACCALAUREATE"]
+        },
+        "gradeLevel": { "type": "string" },
+        "cumulativeScore": { "type": "integer" },
+        "weeklyScore": { "type": "integer" },
+        "monthlyScore": { "type": "integer" },
+        "examsCompleted": { "type": "integer" },
+        "averagePercent": { "type": "number" },
+        "weekKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "curriculumSystem",
+        "gradeLevel",
+        "cumulativeScore",
+        "weeklyScore",
+        "monthlyScore",
+        "examsCompleted",
+        "averagePercent",
+        "weekKey",
+        "monthKey",
+        "updatedAt"
+      ]
+    },
+    "EducationalMaterial": {
+      "title": "EducationalMaterial",
+      "description": "Catalog metadata for an English curriculum lesson or study material.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "section": { "type": "string" },
+        "curriculumSystem": {
+          "type": "string",
+          "enum": ["GENERAL_SECONDARY", "BACCALAUREATE", "BOTH"]
+        },
+        "gradeLevel": { "type": "string" },
+        "unitName": { "type": "string" },
+        "lessonName": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "summary": { "type": "string" },
+        "freePreview": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "section",
+        "curriculumSystem",
+        "gradeLevel",
+        "unitName",
+        "lessonName",
+        "academicYear",
+        "summary",
+        "freePreview",
+        "published",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaterialBody": {
+      "title": "MaterialBody",
+      "description": "Protected full content of an educational material gated by active subscription.",
+      "type": "object",
+      "properties": {
+        "materialId": { "type": "string" },
+        "contentBody": { "type": "string" },
+        "keyPoints": { "type": "array" },
+        "attachmentUrl": { "type": "string" },
+        "freePreview": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["materialId", "contentBody", "keyPoints", "freePreview", "updatedAt"]
+    },
+    "QuestionItem": {
+      "title": "QuestionItem",
+      "description": "Question stem and classification in the English question bank.",
+      "type": "object",
+      "properties": {
+        "questionText": { "type": "string" },
+        "passageText": { "type": "string" },
+        "questionType": {
+          "type": "string",
+          "enum": [
+            "MCQ",
+            "COMPLETE",
+            "CORRECT_MISTAKE",
+            "REWRITE",
+            "READING_COMPREHENSION",
+            "TRANSLATION",
+            "VOCABULARY",
+            "GRAMMAR"
+          ]
+        },
+        "options": { "type": "array" },
+        "difficulty": {
+          "type": "string",
+          "enum": ["EASY", "MEDIUM", "HARD"]
+        },
+        "curriculumSystem": {
+          "type": "string",
+          "enum": ["GENERAL_SECONDARY", "BACCALAUREATE", "BOTH"]
+        },
+        "gradeLevel": { "type": "string" },
+        "section": { "type": "string" },
+        "unitName": { "type": "string" },
+        "lessonName": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "marks": { "type": "integer" },
+        "freePreview": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "questionText",
+        "questionType",
+        "options",
+        "difficulty",
+        "curriculumSystem",
+        "gradeLevel",
+        "section",
+        "unitName",
+        "lessonName",
+        "academicYear",
+        "marks",
+        "freePreview",
+        "published",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuestionSolution": {
+      "title": "QuestionSolution",
+      "description": "Protected correct answer and detailed explanation gated by active subscription.",
+      "type": "object",
+      "properties": {
+        "questionId": { "type": "string" },
+        "correctAnswer": { "type": "string" },
+        "explanation": { "type": "string" },
+        "freePreview": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["questionId", "correctAnswer", "explanation", "freePreview", "updatedAt"]
+    },
+    "ExamMeta": {
+      "title": "ExamMeta",
+      "description": "Weekly, monthly, or past examination metadata.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "examType": {
+          "type": "string",
+          "enum": ["WEEKLY", "MONTHLY", "PAST_PAPER"]
+        },
+        "curriculumSystem": {
+          "type": "string",
+          "enum": ["GENERAL_SECONDARY", "BACCALAUREATE", "BOTH"]
+        },
+        "gradeLevel": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "difficulty": {
+          "type": "string",
+          "enum": ["EASY", "MEDIUM", "HARD", "MIXED"]
+        },
+        "durationMinutes": { "type": "integer" },
+        "totalMarks": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "randomizeQuestions": { "type": "boolean" },
+        "freePreview": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "scheduledDateText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "examType",
+        "curriculumSystem",
+        "gradeLevel",
+        "academicYear",
+        "difficulty",
+        "durationMinutes",
+        "totalMarks",
+        "questionCount",
+        "randomizeQuestions",
+        "freePreview",
+        "published",
+        "scheduledDateText",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExamPaper": {
+      "title": "ExamPaper",
+      "description": "Protected examination question list and answer keys gated by active subscription.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string" },
+        "questionIds": { "type": "array" },
+        "freePreview": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["examId", "questionIds", "freePreview", "updatedAt"]
+    },
+    "ExamAttempt": {
+      "title": "ExamAttempt",
+      "description": "Student examination submission, score, and review record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "examId": { "type": "string" },
+        "examTitle": { "type": "string" },
+        "examType": {
+          "type": "string",
+          "enum": ["WEEKLY", "MONTHLY", "PAST_PAPER", "PRACTICE"]
+        },
+        "curriculumSystem": { "type": "string" },
+        "gradeLevel": { "type": "string" },
+        "score": { "type": "integer" },
+        "totalMarks": { "type": "integer" },
+        "percentage": { "type": "number" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "weakSections": { "type": "array" },
+        "weekKey": { "type": "string" },
+        "monthKey": { "type": "string" },
+        "submittedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "examId",
+        "examTitle",
+        "examType",
+        "curriculumSystem",
+        "gradeLevel",
+        "score",
+        "totalMarks",
+        "percentage",
+        "correctCount",
+        "totalQuestions",
+        "durationSeconds",
+        "weakSections",
+        "weekKey",
+        "monthKey",
+        "submittedAt"
+      ]
+    },
+    "PaymentRecord": {
+      "title": "PaymentRecord",
+      "description": "Subscription payment submission and verification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "studentName": { "type": "string" },
+        "studentEmail": { "type": "string" },
+        "amountEgp": { "type": "integer" },
+        "paymentMethod": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "notes": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "VERIFIED", "REJECTED", "REFUNDED"]
+        },
+        "planMonth": { "type": "string" },
+        "verifiedBy": { "type": "string" },
+        "verifiedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "studentName",
+        "studentEmail",
+        "amountEgp",
+        "paymentMethod",
+        "referenceCode",
+        "notes",
+        "status",
+        "planMonth",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Teacher announcement or examination notification.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "NEW_EXAM",
+            "WEEKLY_REMINDER",
+            "MONTHLY_ANNOUNCEMENT",
+            "SUBSCRIPTION_REMINDER",
+            "TEACHER_NOTICE",
+            "NEW_CONTENT"
+          ]
+        },
+        "targetSystem": { "type": "string" },
+        "targetGrade": { "type": "string" },
+        "priority": {
+          "type": "string",
+          "enum": ["NORMAL", "HIGH"]
+        },
+        "published": { "type": "boolean" },
+        "authorName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "title",
+        "body",
+        "category",
+        "targetSystem",
+        "targetGrade",
+        "priority",
+        "published",
+        "authorName",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Administrator registry."
+    },
+    "/app_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSettings" },
+      "description": "Global application settings and teacher contact information."
+    },
+    "/students/{userId}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Private student accounts, subscriptions, and cumulative scores."
+    },
+    "/leaderboard_entries/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public non-PII weekly and monthly leaderboard entries."
+    },
+    "/materials/{materialId}": {
+      "schema": { "$ref": "#/entities/EducationalMaterial" },
+      "description": "Published educational material catalog entries."
+    },
+    "/material_bodies/{materialId}": {
+      "schema": { "$ref": "#/entities/MaterialBody" },
+      "description": "Protected educational material full content."
+    },
+    "/questions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionItem" },
+      "description": "English question bank items."
+    },
+    "/question_solutions/{questionId}": {
+      "schema": { "$ref": "#/entities/QuestionSolution" },
+      "description": "Protected question answers and explanations."
+    },
+    "/exams/{examId}": {
+      "schema": { "$ref": "#/entities/ExamMeta" },
+      "description": "Weekly, monthly, and past exam metadata."
+    },
+    "/exam_papers/{examId}": {
+      "schema": { "$ref": "#/entities/ExamPaper" },
+      "description": "Protected exam question lists."
+    },
+    "/exam_attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/ExamAttempt" },
+      "description": "Student examination results and history."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/PaymentRecord" },
+      "description": "Subscription payment records and verification queue."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Teacher announcements and examination alerts."
+    }
+  }
+}

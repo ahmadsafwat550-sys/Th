@@ -1,0 +1,6 @@
+{
+  "name": "The Professor",
+  "description": "English educational platform for Egyptian General Secondary Education and the Egyptian Baccalaureate system by Safwat Mohamed Quotb.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
