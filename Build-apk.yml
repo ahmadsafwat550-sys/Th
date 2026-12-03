@@ -23,8 +23,10 @@ jobs:
       - name: Create .env
         run: echo "GEMINI_API_KEY=${{ secrets.GEMINI_API_KEY }}" > .env
 
-      - name: Remove debug signing line
-        run: sed -i '/signingConfig = signingConfigs.getByName("debugConfig")/d' app/build.gradle.kts
+            - name: Use fixed keystore and Firebase config
+        run: |
+          cp debug.keystore project/debug.keystore
+          cp google-services.json project/app/google-services.json
 
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
