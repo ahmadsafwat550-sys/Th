@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "551536602576-n7m1cg50hfsp29idog9vgeop5h9umgar.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.theprofessor.kqxmzv",
+            "certificate_hash": "a53837ac7040ffcbc37f29598b92288c98fe7a1f"
+          }
+        },
+        {
           "client_id": "551536602576-3s8d310fh3vjhrr82ltqqq5d2e31a6n6.apps.googleusercontent.com",
           "client_type": 3
         }
