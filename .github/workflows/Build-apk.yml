@@ -39,3 +39,7 @@ jobs:
         with:
           name: the-professor-apk
           path: project/app/build/outputs/apk/debug/*.apk
+                - name: Use fixed keystore and Firebase config
+        run: |
+          cp debug.keystore project/debug.keystore
+          cp google-services.json project/app/google-services.json
